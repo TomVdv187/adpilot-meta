@@ -1,0 +1,153 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Store {
+  id          String   @id @default(cuid())
+  shopDomain  String   @unique
+  accessToken String
+  currency    String   @default("USD")
+  locale      String   @default("en")
+  vertical    String?
+  catalogLink String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  adAccountBundles AdAccountBundle[]
+  campaignPackages CampaignPackage[]
+  guardrails       Guardrails[]
+
+  @@map("stores")
+}
+
+model AdAccountBundle {
+  id            String  @id @default(cuid())
+  businessId    String
+  adAccountId   String
+  pixelId       String?
+  capiToken     String?
+  catalogId     String?
+  pageId        String?
+  instagramId   String?
+  isActive      Boolean @default(true)
+
+  storeId String
+  store   Store  @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  signalHealth     SignalHealth[]
+  campaignPackages CampaignPackage[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([storeId, adAccountId])
+  @@map("ad_account_bundles")
+}
+
+model SignalHealth {
+  id                String  @id @default(cuid())
+  eventCoverage     Json
+  matchRate         Float
+  dedupPercentage   Float
+  aemConfig         Json
+  healthScore       Int
+  alerts            Json    @default("[]")
+
+  adAccountBundleId String
+  adAccountBundle   AdAccountBundle @relation(fields: [adAccountBundleId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("signal_health")
+}
+
+model CampaignPackage {
+  id         String              @id @default(cuid())
+  type       CampaignPackageType
+  name       String
+  status     CampaignStatus      @default(DRAFT)
+  budgets    Json
+  assets     Json                @default("[]")
+  policies   Json                @default("[]")
+
+  storeId           String
+  store             Store           @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  adAccountBundleId String
+  adAccountBundle   AdAccountBundle @relation(fields: [adAccountBundleId], references: [id], onDelete: Cascade)
+
+  creativeSets CreativeSet[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("campaign_packages")
+}
+
+enum CampaignPackageType {
+  ASC
+  RETARGETING
+  CATALOG
+}
+
+enum CampaignStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  ARCHIVED
+}
+
+model CreativeSet {
+  id           String @id @default(cuid())
+  copyVariants Json   @default("[]")
+  overlays     Json   @default("[]")
+  ugcScripts   Json   @default("[]")
+  angleTags    Json   @default("[]")
+  performance  Json   @default("{}")
+
+  campaignPackageId String
+  campaignPackage   CampaignPackage @relation(fields: [campaignPackageId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("creative_sets")
+}
+
+model Guardrails {
+  id              String  @id @default(cuid())
+  merBandLower    Float
+  merBandUpper    Float
+  minDailyBudget  Float
+  maxDailyBudget  Float
+  schedules       Json    @default("[]")
+  inventoryRules  Json    @default("[]")
+
+  storeId String @unique
+  store   Store  @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("guardrails")
+}
+
+model InsightsArtifact {
+  id          String @id @default(cuid())
+  type        String
+  cohorts     Json   @default("[]")
+  benchmarks  Json   @default("[]")
+  anomalies   Json   @default("[]")
+  experiments Json   @default("[]")
+  data        Json   @default("{}")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("insights_artifacts")
+}
